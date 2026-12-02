@@ -1,0 +1,111 @@
+$ python main.py --dataset medium --two-opt
+INTELLIGENT COURIER PLANNING SYSTEM
+Hitesh Kumar | Roll No 2501010133 | DAA Capstone
+Parcels file : data/medium_parcels.csv  (60 parcels)
+Graph file   : data/medium_graph.json  (30 nodes, 64 roads)
+Vehicle capacity: 80 kg   Depot: D
+
+========================================================================
+ PHASE 2a: PARCEL PRIORITISATION (merge sort, key = deadline asc, priority desc)
+========================================================================
+  #  Parcel Dest   Wt(kg)  Prio  Deadline(h)  Score
+  1  P005   C10         7     5            2     60
+  2  P008   C16         3     5            2     60
+  3  P007   C27         6     4            2     50
+  4  P015   C28         8     4            2     50
+  5  P056   C9          2     4            2     50
+  6  P057   C13         5     3            2     40
+  7  P055   C4          6     2            2     30
+  8  P036   C10         6     1            2     20
+  9  P054   C17         9     1            2     20
+ 10  P019   C29         5     5            4     60
+ 11  P026   C3          2     5            4     60
+ 12  P016   C6          3     3            4     40
+ 13  P017   C5          3     3            4     40
+ 14  P044   C24         9     3            4     40
+ 15  P053   C14         3     3            4     40
+  ... (45 more)
+
+========================================================================
+ PHASE 2b: 0/1 KNAPSACK DP (capacity 80 kg)
+========================================================================
+DP table size: 61 rows x 81 columns = 4,941 cells (too big to print)
+Last row, last 8 cells: [1120, 1130, 1140, 1145, 1155, 1160, 1170, 1180]
+
+Selected 28 parcels  |  load 80/80 kg  |  total score 1180
+Packing plan (in priority order):
+  #  Parcel Dest   Wt(kg)  Prio  Deadline(h)  Score
+  1  P005   C10         7     5            2     60
+  2  P008   C16         3     5            2     60
+  3  P056   C9          2     4            2     50
+  4  P057   C13         5     3            2     40
+  5  P019   C29         5     5            4     60
+  6  P026   C3          2     5            4     60
+  7  P016   C6          3     3            4     40
+  8  P017   C5          3     3            4     40
+  9  P053   C14         3     3            4     40
+ 10  P022   C10         3     2            4     30
+ 11  P050   C18         5     5            6     55
+ 12  P013   C14         4     3            6     35
+ 13  P043   C2          3     3            6     35
+ 14  P032   C27         3     4            8     45
+ 15  P060   C27         2     4            8     45
+  ... (13 more)
+
+Deferred to next trip: 32 parcels (P007, P015, P055, P036, P054, P044, P029, P012, P033, P003, P028, P049 ...)
+Greedy (score/weight) baseline score: 1180  vs  DP optimum: 1180
+
+========================================================================
+ PHASE 3a: GRAPH + DIJKSTRA SHORTEST PATHS
+========================================================================
+Adjacency list (30 nodes, 64 edges) - first 6 nodes:
+  D   -> C12(7), C21(13), C27(41), C9(43)
+  C1  -> C10(25), C20(104), C28(29), C6(42)
+  C2  -> C12(11), C22(11), C26(61), C29(8)
+  C3  -> C12(42), C18(71), C28(14), C6(4)
+  C4  -> C13(67), C23(3), C25(15), C6(70), C9(13)
+  C5  -> C14(19), C22(7), C23(38), C29(13)
+
+Shortest paths from depot D to each stop:
+  D to C10 :   66 km   via D -> C12 -> C2 -> C22 -> C5 -> C14 -> C10
+  D to C16 :   54 km   via D -> C9 -> C16
+  D to C9  :   43 km   via D -> C9
+  D to C13 :   68 km   via D -> C12 -> C2 -> C22 -> C5 -> C14 -> C13
+  D to C29 :   26 km   via D -> C12 -> C2 -> C29
+  D to C3  :   49 km   via D -> C12 -> C3
+  D to C6  :   53 km   via D -> C12 -> C3 -> C6
+  D to C5  :   36 km   via D -> C12 -> C2 -> C22 -> C5
+  D to C14 :   55 km   via D -> C12 -> C2 -> C22 -> C5 -> C14
+  D to C18 :   76 km   via D -> C27 -> C18
+  D to C2  :   18 km   via D -> C12 -> C2
+  D to C27 :   41 km   via D -> C27
+
+========================================================================
+ PHASE 3b: NEAREST-NEIGHBOUR TSP ROUTE
+========================================================================
+Stops to visit: 17 customers + depot
+Stop order : D -> C21 -> C2 -> C29 -> C22 -> C5 -> C14 -> C10 -> ... (3 more) ... -> C11 -> C16 -> C27 -> C18 -> C8 -> C3 -> C6 -> D
+First 10 legs:
+     D -> C21    13 km   (D -> C21)
+   C21 -> C2     30 km   (C21 -> C12 -> C2)
+    C2 -> C29     8 km   (C2 -> C29)
+   C29 -> C22     7 km   (C29 -> C22)
+   C22 -> C5      7 km   (C22 -> C5)
+    C5 -> C14    19 km   (C5 -> C14)
+   C14 -> C10    11 km   (C14 -> C10)
+   C10 -> C13    14 km   (C10 -> C13)
+   C13 -> C4     67 km   (C13 -> C4)
+    C4 -> C9     13 km   (C4 -> C9)
+Total route length (NN heuristic): 462 km
+After 2-opt improvement          : 424 km   (D -> C21 -> C8 -> C18 -> C27 -> C16 -> C11 -> C9 -> ... (3 more) ... -> C14 -> C5 -> C22 -> C29 -> C2 -> C3 -> C6 -> D)
+Full road-level route (25 road segments): D -> C21 -> C12 -> C2 -> C29 -> C22 -> C5 -> C14 -> ... (10 more) ... -> C8 -> C21 -> C12 -> C3 -> C6 -> C3 -> C12 -> D
+
+========================================================================
+ RUNTIME OF EACH STEP
+========================================================================
+  Sorting (merge sort)         0.071 ms
+  Knapsack DP                  0.441 ms
+  Dijkstra (all stops)         0.461 ms
+  NN-TSP route                 0.025 ms
+  2-opt improvement            0.043 ms
+

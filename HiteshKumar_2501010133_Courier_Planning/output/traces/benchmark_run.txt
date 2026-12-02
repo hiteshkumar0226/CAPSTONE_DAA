@@ -1,0 +1,13 @@
+$ python benchmark.py
+Benchmarking (times are the best of several runs)
+
+n=   10  nodes=  10  stops=   4  sort=    0.01ms  dp=     0.02ms  dijkstra=     0.03ms  nn=   0.00ms  2opt=     0.00ms  | DP 135 vs greedy 135 | NN 177 km vs 2-opt 177 km
+n=   50  nodes=  12  stops=  10  sort=    0.04ms  dp=     0.39ms  dijkstra=     0.09ms  nn=   0.00ms  2opt=     0.02ms  | DP 1075 vs greedy 1070 | NN 361 km vs 2-opt 343 km
+n=  100  nodes=  25  stops=  21  sort=    0.10ms  dp=     1.59ms  dijkstra=     0.45ms  nn=   0.02ms  2opt=     0.07ms  | DP 2330 vs greedy 2330 | NN 557 km vs 2-opt 523 km
+n=  250  nodes=  62  stops=  55  sort=    0.31ms  dp=    11.63ms  dijkstra=     3.26ms  nn=   0.08ms  2opt=     0.34ms  | DP 5605 vs greedy 5605 | NN 900 km vs 2-opt 817 km
+n=  500  nodes= 125  stops= 110  sort=    0.63ms  dp=    51.90ms  dijkstra=    14.61ms  nn=   0.29ms  2opt=     2.89ms  | DP 11445 vs greedy 11445 | NN 1475 km vs 2-opt 1327 km
+n= 1000  nodes= 250  stops= 220  sort=    1.54ms  dp=   247.31ms  dijkstra=    99.64ms  nn=   2.55ms  2opt=    25.77ms  | DP 23235 vs greedy 23235 | NN 2496 km vs 2-opt 2200 km
+n= 2000  nodes= 500  stops= 447  sort=    5.16ms  dp=  1274.94ms  dijkstra=   356.24ms  nn=   5.85ms  2opt=    70.97ms  | DP 46115 vs greedy 46115 | NN 3578 km vs 2-opt 3107 km
+
+NN vs optimum on 30 small graphs: mean ratio 1.066, worst 1.196; with 2-opt mean 1.004, worst 1.033
+Saved output/benchmark_results.csv and charts in output/charts/
