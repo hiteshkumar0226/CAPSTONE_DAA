@@ -1,0 +1,14 @@
+$ python -m unittest discover -s tests -v
+test_against_floyd_warshall (test_algorithms.TestDijkstra.test_against_floyd_warshall) ... ok
+test_unreachable (test_algorithms.TestDijkstra.test_unreachable) ... ok
+test_against_brute_force (test_algorithms.TestKnapsack.test_against_brute_force) ... ok
+test_empty_and_zero_capacity (test_algorithms.TestKnapsack.test_empty_and_zero_capacity) ... ok
+test_matches_builtin_sorted (test_algorithms.TestSorting.test_matches_builtin_sorted) ... ok
+test_merge_sort_is_stable (test_algorithms.TestSorting.test_merge_sort_is_stable) ... ok
+test_order_rule (test_algorithms.TestSorting.test_order_rule) ... ok
+test_tour_valid_and_bounded_by_optimum (test_algorithms.TestTSP.test_tour_valid_and_bounded_by_optimum) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.516s
+
+OK

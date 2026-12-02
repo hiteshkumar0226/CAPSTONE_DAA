@@ -1,0 +1,4 @@
+# Core algorithms use only the Python standard library.
+# matplotlib + Pillow are needed only for charts / screenshot images.
+matplotlib>=3.7
+Pillow>=9.0

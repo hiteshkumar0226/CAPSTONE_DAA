@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Courier Planning System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Depot control room: live route map + readouts; every number comes from the Python planner via /api */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#20252a);--ink:light-dark(#0d0f11,#eef1f3);--mut:light-dark(#4f5a63,#9aa5ae);--line:light-dark(#c3cbd2,#323a42);--red:#e8251a;--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05);--road:light-dark(#b9c3cb,#3a444d);--chip:light-dark(#eef1f3,#2a3138)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);max-width:24ch}h2{font-size:clamp(24px,2.8vw,32px);margin-bottom:8px}h3{font-size:17px}
+p{margin:.4em 0;max-width:70ch}.mut{color:var(--mut)}small,.sm{font-size:13.5px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--ink);color:var(--bg);padding:12px max(5vw,16px);font-size:14px}
+.top .wrap{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
+nav.scroll{display:flex;gap:4px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:500}nav a:hover{background:var(--chip)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
+.seg button{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0}
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:10px;padding:16px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#map{min-height:440px}@media(max-width:600px){#map{min-height:320px}}
+.strips{display:grid;gap:10px;align-content:start}
+.strip{background:var(--card);border-radius:10px;padding:12px 16px}
+.strip .k{font-size:13.5px;color:var(--mut)}.strip .v{font:600 clamp(26px,3vw,34px)/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.strip .v .u{font-size:16px;color:var(--mut);font-weight:500}
+.meter{height:10px;background:var(--chip);border-radius:5px;margin-top:8px;overflow:hidden}.meter i{display:block;height:100%;background:var(--ink);border-radius:5px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--mut);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:18px;height:3px;border-radius:2px;display:inline-block}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.order{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;font-size:13px}
+.order b{font-weight:500;background:var(--chip);padding:2px 7px;border-radius:4px;white-space:nowrap}.order b.d{background:var(--red);color:#fff}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+@media(max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.step{background:var(--card);border-radius:10px;padding:16px;border-top:3px solid var(--ink)}
+.step .n{font-size:13.5px;color:var(--mut)}.step code{font-size:13.5px;background:var(--chip);padding:1px 6px;border-radius:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:13.5px;position:sticky;top:0;background:var(--card)}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+tr.no td{color:var(--mut)}.tag{font-size:12.5px;padding:2px 8px;border-radius:10px;font-weight:600}.tag.y{background:var(--ink);color:var(--bg)}.tag.n{background:var(--chip);color:var(--mut)}
+.tbox{max-height:440px;overflow:auto;border-radius:10px;background:var(--card)}
+input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:220px}
+.dp td,.dp th{padding:4px 6px;font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}.dp td.hit{outline:2px solid var(--red);outline-offset:-2px;font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.rows{display:grid;gap:8px;margin-top:8px}.row{display:grid;grid-template-columns:56px minmax(0,1fr) 92px;gap:10px;align-items:center;font-size:13.5px}
+.bar{height:12px;background:var(--s2);border-radius:0 4px 4px 0}.bar.b{background:var(--s1)}.row .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:6px;white-space:nowrap;opacity:0;transition:opacity .1s;z-index:3}
+.tests{columns:2 300px;gap:24px;padding:0;margin:8px 0 0;list-style:none}.tests li{break-inside:avoid;padding:8px 0;border-bottom:1px solid var(--line)}
+.ok{color:var(--s3);font-weight:700}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+footer{background:var(--ink);color:var(--bg);font-size:14px}
+@media(prefers-reduced-motion:no-preference){.tour{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.4s ease-out forwards}@keyframes draw{to{stroke-dashoffset:0}}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+
+.bar2{background:var(--card);border-bottom:1px solid var(--line);padding:12px max(5vw,16px)}
+.bar2 .wrap{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
+label.f{display:grid;gap:4px;font-size:13.5px;color:var(--mut)}
+select,input[type=number],input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=number]{width:96px}
+.btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.g{background:none;color:var(--ink)}.btn:disabled{opacity:.5;cursor:wait}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}.chk input{width:20px;height:20px}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+.tabs button{flex:none;font:inherit;font-size:15px;font-weight:500;min-height:46px;padding:0 14px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mut);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.view{display:none}.view.on{display:block}
+.status{font-size:14px;color:var(--mut);min-height:22px;margin-top:10px}.status.err{color:var(--red);font-weight:600}
+pre.trace{background:var(--card);border-radius:10px;padding:16px;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;max-height:70vh;overflow:auto;white-space:pre}
+.legs td{font-size:13.5px}.add{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:12px}
+.add input,.add select{width:110px}
+.van{transition:none}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<div class="top"><div class="wrap"><span><b>Intelligent Courier Planning System</b> · DAA Capstone Project</span><span>Hitesh Kumar · Roll No 2501010133</span></div></div>
+
+<form class="bar2" id="ctl"><div class="wrap">
+<label class="f">Dataset<select id="ds"><option value="small">Small · 10 parcels</option><option value="medium">Medium · 60 parcels</option><option value="large">Large · 500 parcels</option><option value="random">Random scenario</option></select></label>
+<span id="rnd" hidden style="display:contents"><label class="f">Parcels<input type="number" id="rp" value="40" min="1" max="1000"></label><label class="f">Locations<input type="number" id="rn" value="20" min="3" max="300"></label><label class="f">Seed<input type="number" id="rs" value="7" min="0"></label></span>
+<label class="f">Van capacity (kg)<input type="number" id="cap" min="1" max="2000" placeholder="default"></label>
+<label class="chk"><input type="checkbox" id="two" checked>Run 2-opt</label>
+<button class="btn" id="go" type="submit">Run planner</button>
+<button class="btn g" id="vanBtn" type="button">Animate van</button>
+</div></form>
+<div class="tabs" role="tablist"><button role="tab" data-t="route" aria-selected="true">Route map</button><button role="tab" data-t="parcels">Parcels &amp; knapsack</button><button role="tab" data-t="paths">Shortest paths</button><button role="tab" data-t="bench">Benchmarks</button><button role="tab" data-t="trace">Console trace</button><button role="tab" data-t="about">Algorithms</button></div>
+
+<main>
+<section class="band view on" id="v-route"><div class="wrap">
+<h1 id="headline">Loading the planner…</h1>
+<div class="status" id="st" role="status"></div>
+<div class="ctrl"><div class="seg" id="tourSeg" role="group" aria-label="Route shown"></div></div>
+<div class="hero">
+<div class="panel"><div class="fig" id="map"><svg id="mapSvg" role="img" aria-label="Road network and delivery route"></svg><div class="tip" id="mapTip"></div></div>
+<div class="legend"><span><i class="sw" style="background:var(--red)"></i>Van route (road level)</span><span><i class="sw" style="background:var(--road)"></i>Road</span><span><i class="dot" style="background:var(--ink)"></i>Stop on this trip</span><span><i class="dot" style="border:2px solid var(--mut)"></i>Not visited</span></div>
+<div class="order" id="order"></div></div>
+<div class="strips" id="strips"></div>
+</div>
+<h3 style="margin-top:28px">Runtime of each step on this run</h3><div class="rows" id="timeRows"></div>
+</div></section>
+
+<section class="band view" id="v-parcels"><div class="wrap">
+<h2>Parcel manifest in priority order</h2>
+<p class="mut" id="manSub"></p>
+<div class="ctrl"><div class="seg" id="filtSeg" role="group" aria-label="Filter parcels"></div><input type="search" id="q" placeholder="Search parcel or stop" aria-label="Search parcel or stop"></div>
+<div class="tbox"><table class="stack"><thead><tr><th class="r">#</th><th>Parcel</th><th>Destination</th><th class="r">Weight (kg)</th><th class="r">Priority</th><th class="r">Deadline (h)</th><th class="r">Score</th><th>DP plan</th><th>Greedy plan</th></tr></thead><tbody id="manBody"></tbody></table></div>
+<div class="panel" style="margin-top:20px"><h3>Add a parcel and re-plan</h3><p class="sm mut">Added parcels go into the next run of the selected dataset. Score = priority × 10 + 10 if due within 4 h (+5 within 8 h).</p>
+<form class="add" id="addF"><label class="f">ID<input type="text" id="aId" placeholder="X1" maxlength="12"></label><label class="f">Destination<select id="aDest"></select></label><label class="f">Weight (kg)<input type="number" id="aW" value="3" min="1" max="100"></label><label class="f">Priority<select id="aP"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label><label class="f">Deadline (h)<input type="number" id="aD" value="4" min="1" max="168"></label><button class="btn" type="submit">Add and run</button></form>
+<div class="order" id="extras"></div></div>
+<h2 style="margin-top:36px" id="dpTitle">Knapsack DP table</h2>
+<p class="mut" id="dpSub"></p>
+<div class="scroll" style="margin-top:12px"><table class="dp" id="dpTable"></table></div>
+</div></section>
+
+<section class="band view" id="v-paths"><div class="wrap">
+<h2>Dijkstra shortest paths and route legs</h2>
+<p class="mut">Road distances between stops come from Dijkstra run from every stop, so each leg follows real roads, not straight lines.</p>
+<div class="two" style="margin-top:12px">
+<div class="panel scroll"><h3 id="legTitle">Route legs</h3><table class="legs" id="legs"></table></div>
+<div class="panel scroll"><h3>Stop-to-stop distance matrix (km)</h3><table id="mat"></table></div>
+</div></div></section>
+
+<section class="band view" id="v-bench"><div class="wrap">
+<h2>Knapsack DP dominates runtime as parcels grow</h2>
+<p class="mut" id="bSub">Saved results from benchmark.py (10 to 2,000 parcels, n/4 locations, capacity 2n kg). Log scale; hover for values.</p>
+<div class="ctrl"><div class="seg" id="benchSeg" role="group" aria-label="Chart"></div><button class="btn g" id="liveB" type="button">Re-run live benchmark (10 to 500)</button><button class="btn g" id="savedB" type="button" hidden>Show saved results</button></div>
+<div class="fig" id="bfig" style="min-height:380px"><svg id="bSvg" role="img" aria-label="Runtime chart"></svg><div class="tip" id="bTip"></div></div>
+<div class="legend" id="bLeg"></div><p class="sm" id="bNote" style="margin-top:10px"></p>
+<div class="two" style="margin-top:28px">
+<div><h3>Route length: nearest neighbour vs 2-opt</h3><div class="legend"><span><i class="sw" style="background:var(--s2);height:10px"></i>Nearest neighbour</span><span><i class="sw" style="background:var(--s1);height:10px"></i>After 2-opt</span></div><div class="rows" id="routeRows"></div></div>
+<div><h3>Benchmark table (ms)</h3><div class="scroll"><table id="bTable"></table></div></div>
+</div></div></section>
+
+<section class="band view" id="v-trace"><div class="wrap">
+<h2>Console trace</h2><p class="mut">The exact output of <code>python main.py</code> for the current run.</p>
+<div class="ctrl"><button class="btn g" id="copyT" type="button">Copy trace</button><span class="sm mut" id="copyMsg"></span></div>
+<pre class="trace" id="trace"></pre></div></section>
+
+<section class="band view" id="v-about"><div class="wrap">
+<h2>Four classic algorithms, one pipeline</h2>
+<div class="steps">
+<div class="step"><div class="n">Phase 2a · divide and conquer</div><h3>Merge sort</h3><p class="sm">Key: earliest deadline, then higher priority. Stable, so ties keep booking order. <code>O(n log n)</code></p></div>
+<div class="step"><div class="n">Phase 2b · dynamic programming</div><h3>0/1 knapsack</h3><p class="sm">dp[i][w] = max(dp[i−1][w], dp[i−1][w−wᵢ] + scoreᵢ). Backtrack gives the load. <code>O(nW)</code></p></div>
+<div class="step"><div class="n">Phase 3a · greedy graph search</div><h3>Dijkstra</h3><p class="sm">Binary heap, run from every stop to build a k × k road-distance matrix with paths. <code>O(k (V+E) log V)</code></p></div>
+<div class="step"><div class="n">Phase 3b · approximation</div><h3>Nearest neighbour + 2-opt</h3><p class="sm">Closest unvisited stop each time, back to depot; 2-opt reverses segments to remove crossings. <code>O(k²)</code></p></div>
+</div>
+<h3 style="margin-top:28px">Correctness tests (tests/test_algorithms.py, all 8 pass)</h3>
+<ul class="tests" id="testList"></ul>
+</div></section>
+</main>
+<footer class="band"><div class="wrap">Run with <code>python app.py</code>. All algorithms are hand-written in Python in <code>src/</code>; this page only draws what the server returns.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:3});
+let R=null,tv='nn',filt='all',extras=[],B=[],bc='steps',vanT=null;
+
+const seg=(el,opts,get,set)=>{el.innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${v}">${l}</button>`).join('');const sync=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===get()));el.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){set(b.dataset.v);sync()}});sync();return sync};
+const syncTour=seg($('tourSeg'),[['nn','Nearest neighbour'],['two','After 2-opt']],()=>tv,v=>{tv=v;drawMap();strips();legs()});
+seg($('filtSeg'),[['all','All'],['in','Loaded'],['out','Deferred']],()=>filt,v=>{filt=v;manifest()});
+$('q').addEventListener('input',()=>manifest());
+
+// tabs (remember the last one in the address bar)
+const tabs=[...document.querySelectorAll('.tabs button')];
+function show(t){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t));if(t==='route')drawMap();if(t==='bench')bench()}
+tabs.forEach(b=>b.addEventListener('click',()=>{history.replaceState(null,'','#'+b.dataset.t);show(b.dataset.t)}));
+
+$('ds').addEventListener('change',()=>{$('rnd').hidden=$('ds').value!=='random';$('rnd').style.display=$('ds').value==='random'?'contents':'none';extras=[];$('cap').value='';run()});
+$('rnd').style.display='none';
+$('ctl').addEventListener('submit',e=>{e.preventDefault();run()});
+
+async function api(path,body){const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({error:'Bad response from server'}));if(!r.ok||j.error)throw new Error(j.error||r.statusText);return j}
+function setStatus(t,err){const s=$('st');s.textContent=t;s.classList.toggle('err',!!err)}
+
+async function run(){
+  const ds=$('ds').value,req={two_opt:$('two').checked,extra_parcels:extras};
+  if(ds==='random')req.random={parcels:$('rp').value,nodes:$('rn').value,seed:$('rs').value};else req.dataset=ds;
+  if($('cap').value)req.capacity=$('cap').value;
+  $('go').disabled=true;setStatus('Running merge sort, knapsack DP, Dijkstra and nearest neighbour…');
+  try{R=await api('/api/plan',req);if(!R.tour2)tv='nn';syncTour();render();setStatus(`Planned in ${fmt(R.total_ms)} ms on the ${R.label} dataset.`)}
+  catch(e){setStatus(location.protocol==='file:'?'Start the server with "python app.py" and open http://127.0.0.1:8000':'Could not plan: '+e.message,true)}
+  finally{$('go').disabled=false}
+}
+function render(){
+  $('headline').textContent=`Van loads ${R.parcels.filter(p=>p[6]).length} of ${R.parcels.length} parcels (${R.load}/${R.capacity} kg) and drives ${fmt(R.nn_km)} km`+(R.two_km!=null?`, ${fmt(R.two_km)} km after 2-opt`:'');
+  $('cap').placeholder=R.capacity;
+  $('tourSeg').querySelector('[data-v=two]').disabled=!R.tour2;
+  const custs=Object.keys(R.coords).filter(n=>n!==R.depot);$('aDest').innerHTML=custs.map(n=>`<option>${esc(n)}</option>`).join('');
+  drawMap();strips();times();manifest();dpTable();legs();matrix();$('trace').textContent=R.trace;extrasList();
+}
+const route=()=>tv==='two'&&R.tour2?{tour:R.tour2,len:R.two_km,full:R.full2,legs:R.legs2}:{tour:R.tour,len:R.nn_km,full:R.full,legs:R.legs};
+let P=null;
+function drawMap(){
+  const s=$('mapSvg'),W=s.clientWidth,H=s.clientHeight;if(!R||!W)return;
+  const pts=Object.values(R.coords),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const mx=Math.min(...xs),Mx=Math.max(...xs),my=Math.min(...ys),My=Math.max(...ys),pad=26;
+  const sc=Math.min((W-2*pad)/(Mx-mx||1),(H-2*pad)/(My-my||1)),ox=(W-(Mx-mx)*sc)/2,oy=(H-(My-my)*sc)/2;
+  P=n=>{const c=R.coords[n];return[ox+(c[0]-mx)*sc,H-(oy+(c[1]-my)*sc)]};
+  const N=Object.keys(R.coords).length,big=N<=15,r=big?13:N<=40?6:3.2;
+  const stops=new Set(R.stops),T=route(),ord={};T.tour.slice(0,-1).forEach((n,i)=>ord[n]=i);
+  let h=R.edges.map(([a,b,w])=>{const[p,q]=[P(a),P(b)];return`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="var(--road)" stroke-width="${big?2:1}"/>`+(big?`<text x="${(p[0]+q[0])/2}" y="${(p[1]+q[1])/2-4}" font-size="11" fill="var(--mut)" text-anchor="middle">${w}</text>`:'')}).join('');
+  h+=`<polyline class="tour" id="tourLine" points="${T.full.map(n=>P(n).join(',')).join(' ')}" fill="none" stroke="var(--red)" stroke-width="${big?3.5:N<=40?2.5:1.8}" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+  h+=Object.keys(R.coords).map(n=>{const[x,y]=P(n),st=stops.has(n),dep=n===R.depot;
+    return`<g data-n="${esc(n)}"><circle cx="${x}" cy="${y}" r="${dep?r*1.35:r}" fill="${dep?'var(--red)':st?'var(--ink)':'var(--card)'}" stroke="${st||dep?'var(--card)':'var(--mut)'}" stroke-width="${st||dep?2:1.5}"/>`+(big?`<text x="${x}" y="${y+4}" font-size="11" font-weight="600" text-anchor="middle" fill="${st||dep?'var(--card)':'var(--mut)'}">${esc(n)}</text>`+(n in ord&&!dep?`<text x="${x+r+3}" y="${y-r+2}" font-size="12" font-weight="700" fill="var(--red)">${ord[n]}</text>`:''):'')+`<circle cx="${x}" cy="${y}" r="${Math.max(r,9)}" fill="transparent"/></g>`}).join('');
+  h+=`<g id="van" style="display:none"><rect x="-11" y="-8" width="22" height="16" rx="4" fill="var(--s1)" stroke="var(--card)" stroke-width="2"/></g>`;
+  s.innerHTML=h;const pl=$('tourLine');pl.style.setProperty('--len',pl.getTotalLength());
+  const tip=$('mapTip');
+  s.onmousemove=e=>{const g=e.target.closest('g[data-n]');if(!g){tip.style.opacity=0;return}const n=g.dataset.n,ps=R.parcels.filter(p=>p[1]===n&&p[6]);
+    tip.textContent=n===R.depot?'Depot, start and end':`${n}${n in ord?` · stop ${ord[n]}`:' · not on this trip'}${ps.length?` · ${ps.length} parcel${ps.length>1?'s':''}: ${ps.slice(0,4).map(p=>p[0]).join(', ')}${ps.length>4?'…':''}`:''}`;
+    const b=$('map').getBoundingClientRect();let x=e.clientX-b.left+12;if(x>b.width-220)x-=240;tip.style.left=x+'px';tip.style.top=(e.clientY-b.top+12)+'px';tip.style.opacity=1};
+  s.onmouseleave=()=>tip.style.opacity=0;
+  $('order').innerHTML='<span class="mut" style="margin-right:4px">Stop order:</span>'+T.tour.map(n=>`<b class="${n===R.depot?'d':''}">${esc(n)}</b>`).join('');
+}
+$('vanBtn').addEventListener('click',()=>{
+  if(!R)return;show('route');history.replaceState(null,'','#route');const pl=$('tourLine'),van=$('van');if(!pl)return;
+  cancelAnimationFrame(vanT);const L=pl.getTotalLength(),dur=Math.min(12000,Math.max(4000,L*8)),t0=performance.now();van.style.display='';
+  const step=t=>{const k=Math.min(1,(t-t0)/dur),p=pl.getPointAtLength(k*L);van.setAttribute('transform',`translate(${p.x},${p.y})`);if(k<1)vanT=requestAnimationFrame(step);else setTimeout(()=>van.style.display='none',800)};vanT=requestAnimationFrame(step);
+});
+function strips(){
+  const T=route(),n=R.parcels.length,ch=R.parcels.filter(p=>p[6]).length,save=R.two_km!=null?(R.nn_km?((R.nn_km-R.two_km)/R.nn_km*100).toFixed(1):'0.0'):null;
+  const items=[
+    ['Route length, '+(tv==='two'&&R.tour2?'after 2-opt':'nearest neighbour'),`${fmt(T.len)}<span class="u"> km</span>`,save==null?'Tick "Run 2-opt" to compare':tv==='two'?`Down from ${fmt(R.nn_km)} km (−${save}%)`:`2-opt brings it to ${fmt(R.two_km)} km (−${save}%)`],
+    ['Load score, knapsack DP',`${fmt(R.best)}<span class="u"> pts</span>`,R.best>R.greedy?`Greedy by score/kg gets only ${fmt(R.greedy)}`:`Greedy ties at ${fmt(R.greedy)} here`],
+    ['Van load',`${R.load}<span class="u"> / ${R.capacity} kg</span>`,'',R.load/R.capacity],
+    ['Parcels loaded',`${ch}<span class="u"> of ${n}</span>`,`${n-ch} deferred to the next trip`,ch/n],
+    ['Customer stops',`${R.stops.length-1}`,R.opt_km!=null?`Exact optimum by brute force: ${R.opt_km} km`:'Too many stops for brute force (over 8)']];
+  $('strips').innerHTML=items.map(([k,v,s,m])=>`<div class="strip"><div class="k">${k}</div><div class="v">${v}</div>${m!=null?`<div class="meter"><i style="width:${Math.min(100,m*100).toFixed(1)}%"></i></div>`:''}${s?`<div class="sm mut" style="margin-top:4px">${s}</div>`:''}</div>`).join('');
+}
+function times(){const e=Object.entries(R.timings),mx=Math.max(...e.map(x=>x[1]));$('timeRows').innerHTML=e.map(([k,v])=>`<div class="row" style="grid-template-columns:170px minmax(0,1fr) 92px"><span>${esc(k)}</span><div class="bar b" style="width:${Math.max(1,v/mx*100)}%"></div><span class="r">${fmt(v)} ms</span></div>`).join('')}
+function manifest(){
+  if(!R)return;const q=$('q').value.trim().toLowerCase();
+  const rows=R.parcels.map((p,i)=>[i+1,...p]).filter(r=>(filt==='all'||(filt==='in')===!!r[7])&&(!q||r[1].toLowerCase().includes(q)||r[2].toLowerCase().includes(q)));
+  $('manSub').textContent=`${R.parcels.length} parcels sorted by merge sort (deadline, then priority). ${R.parcels.filter(p=>p[6]).length} fit in the ${R.capacity} kg van. Showing ${rows.length}.`;
+  $('manBody').innerHTML=rows.length?rows.map(r=>`<tr class="${r[7]?'':'no'}"><td class="r">${r[0]}</td><td><b>${esc(r[1])}</b></td><td>${esc(r[2])}</td><td class="r">${r[3]}</td><td class="r">${r[4]}</td><td class="r">${r[5]}</td><td class="r">${r[6]}</td><td><span class="tag ${r[7]?'y':'n'}">${r[7]?'Loaded':'Deferred'}</span></td><td><span class="tag ${r[8]?'y':'n'}">${r[8]?'Loaded':'Deferred'}</span></td></tr>`).join(''):'<tr><td colspan="9" class="mut">No parcels match.</td></tr>';
+}
+function dpTable(){
+  if(!R.dp){$('dpSub').textContent=`The table has ${fmt(R.parcels.length+1)} × ${fmt(R.capacity+1)} = ${fmt((R.parcels.length+1)*(R.capacity+1))} cells, too big to show. Use the small dataset (or a capacity of 30 kg or less with few parcels) to see it.`;$('dpTable').innerHTML='';return}
+  const dp=R.dp,ps=R.parcels,n=ps.length,hit=new Set();let w=R.capacity;
+  for(let i=n;i>0;i--){hit.add(i+','+w);if(dp[i][w]!==dp[i-1][w])w-=ps[i-1][2]}hit.add('0,'+w);
+  $('dpSub').textContent=`dp[i][w] = best score using the first i parcels with capacity w. Outlined cells are the backtrack from dp[${n}][${R.capacity}] = ${R.best}: where a value differs from the row above, that parcel is loaded.`;
+  $('dpTable').innerHTML='<tr><th style="text-align:left">Item \\ capacity (kg)</th>'+dp[0].map((_,c)=>`<th>${c}</th>`).join('')+'</tr>'+dp.map((row,i)=>`<tr><th style="text-align:left">${i?`${i} ${esc(ps[i-1][0])} (${ps[i-1][2]} kg, ${ps[i-1][5]})`:'0 none'}</th>`+row.map((v,c)=>`<td class="${hit.has(i+','+c)?'hit':''}">${v}</td>`).join('')+'</tr>').join('');
+}
+function legs(){if(!R)return;const T=route();$('legTitle').textContent=`Route legs, ${tv==='two'&&R.tour2?'after 2-opt':'nearest neighbour'} (${fmt(T.len)} km)`;
+  $('legs').innerHTML='<tr><th>From</th><th>To</th><th class="r">km</th><th>Road path</th></tr>'+T.legs.map(([a,b,d,p])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td><td class="r">${d}</td><td class="mut">${p.map(esc).join(' → ')}</td></tr>`).join('')}
+function matrix(){if(!R.matrix){$('mat').innerHTML=`<tr><td class="mut">${R.stops.length} stops is too many to show as a matrix. Try the small dataset.</td></tr>`;return}
+  $('mat').innerHTML='<tr><th></th>'+R.stops.map(s=>`<th class="r">${esc(s)}</th>`).join('')+'</tr>'+R.matrix.map((r,i)=>`<tr><th>${esc(R.stops[i])}</th>`+r.map(v=>`<td class="r">${v}</td>`).join('')+'</tr>').join('')}
+$('addF').addEventListener('submit',e=>{e.preventDefault();extras.push({parcel_id:$('aId').value.trim()||`X${extras.length+1}`,destination:$('aDest').value,weight:$('aW').value,priority:$('aP').value,deadline:$('aD').value});$('aId').value='';run()});
+function extrasList(){$('extras').innerHTML=extras.length?'<span class="mut" style="margin-right:4px">Added:</span>'+extras.map((x,i)=>`<b>${esc(x.parcel_id)} → ${esc(x.destination)} <button type="button" data-i="${i}" aria-label="Remove" style="border:0;background:none;color:var(--red);cursor:pointer;font-weight:700">×</button></b>`).join(''):''}
+$('extras').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){extras.splice(+b.dataset.i,1);run()}});
+
+// benchmarks
+const CH={steps:{s:[['merge_ms','Merge sort'],['dp_ms','Knapsack DP'],['dijkstra_ms','Dijkstra'],['nn_ms','NN-TSP'],['twoopt_ms','2-opt']],note:'Knapsack DP grows like n² because W = 2n. Dijkstra is second. Sorting and nearest neighbour stay cheap.'},
+ sort:{s:[['merge_ms','Merge sort'],['quick_ms','Quick sort'],['insertion_ms','Insertion sort'],['builtin_ms','Python sorted()']],note:'Insertion sort wins only at tiny n and is far slower at 2,000, confirming O(n²). Quick sort is close to merge sort but not stable.'},
+ knap:{s:[['dp_ms','2-D DP'],['dp1d_ms','1-D DP'],['greedy_ms','Greedy']],note:'1-D DP is about 2× faster with O(W) memory but cannot recover the chosen parcels. Greedy is fastest but not always optimal.'}};
+const COL=['var(--s1)','var(--s2)','var(--s3)','var(--s4)','var(--red)'];
+seg($('benchSeg'),[['steps','Major steps'],['sort','Sorting algorithms'],['knap','Knapsack variants']],()=>bc,v=>{bc=v;bench()});
+function bench(){
+  const s=$('bSvg'),W=s.clientWidth,H=s.clientHeight,c=CH[bc];if(!W||!B.length)return;
+  const narrow=W<520,L=narrow?44:58,Rm=narrow?12:110,T=12,Bm=36,pw=W-L-Rm,ph=H-T-Bm;
+  const vals=c.s.flatMap(([k])=>B.map(b=>+b[k])).filter(v=>v>0);
+  const lo=Math.floor(Math.log10(Math.min(...vals))),hi=Math.ceil(Math.log10(Math.max(...vals)));
+  const x=i=>L+i/Math.max(1,B.length-1)*pw,y=v=>T+ph-(Math.log10(Math.max(v,10**lo))-lo)/Math.max(1,hi-lo)*ph;
+  let h='';for(let e=lo;e<=hi;e++){const yy=y(10**e);h+=`<line x1="${L}" x2="${L+pw}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${L-6}" y="${yy+4}" text-anchor="end" font-size="12" fill="var(--mut)">${e<0?'0.'+'0'.repeat(-e-1)+'1':fmt(10**e)}</text>`}
+  B.forEach((b,i)=>{if(!narrow||i%2===0||i===B.length-1)h+=`<text x="${x(i)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--mut)">${fmt(b.n)}</text>`});
+  c.s.forEach(([k,l],j)=>{const pts=B.map((b,i)=>[x(i),y(+b[k])]);h+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${COL[j]}" stroke-width="2" stroke-linejoin="round"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${COL[j]}" stroke="var(--card)" stroke-width="2"/>`).join('');if(!narrow){const p=pts[pts.length-1];h+=`<text x="${p[0]+8}" y="${p[1]+4}" font-size="12" fill="var(--ink)" data-lab>${l}</text>`}});
+  h+=`<text x="${L+pw/2}" y="${H-1}" font-size="12" text-anchor="middle" fill="var(--mut)">parcels (n) · time in ms</text><line id="xh" y1="${T}" y2="${T+ph}" stroke="var(--mut)" stroke-dasharray="3 3" opacity="0"/>`;
+  s.innerHTML=h;
+  const labs=[...s.querySelectorAll('[data-lab]')].sort((a,b)=>a.getAttribute('y')-b.getAttribute('y'));for(let i=1;i<labs.length;i++){const p=+labs[i-1].getAttribute('y'),q=+labs[i].getAttribute('y');if(q-p<14)labs[i].setAttribute('y',p+14)}
+  $('bLeg').innerHTML=c.s.map(([k,l],j)=>`<span><i class="sw" style="background:${COL[j]}"></i>${l}</span>`).join('');$('bNote').textContent=c.note;
+  const tip=$('bTip'),xh=s.querySelector('#xh');
+  s.onmousemove=e=>{const r=s.getBoundingClientRect(),i=Math.max(0,Math.min(B.length-1,Math.round((e.clientX-r.left-L)/pw*(B.length-1))));xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('opacity',1);
+    tip.innerHTML=`<b>n = ${fmt(B[i].n)}</b><br>`+c.s.map(([k,l])=>`${l}: ${fmt(B[i][k])} ms`).join('<br>');tip.style.left=(x(i)>W-200?x(i)-180:x(i)+12)+'px';tip.style.top='20px';tip.style.opacity=1};
+  s.onmouseleave=()=>{tip.style.opacity=0;xh.setAttribute('opacity',0)};
+  const mx=Math.max(...B.map(b=>+b.nn_km));
+  $('routeRows').innerHTML=B.map(b=>`<div class="row"><span>n=${fmt(b.n)}</span><div><div class="bar" style="width:${b.nn_km/mx*100}%"></div><div class="bar b" style="width:${b.twoopt_km/mx*100}%;margin-top:2px"></div></div><span class="r">${fmt(b.nn_km)} → ${fmt(b.twoopt_km)}</span></div>`).join('');
+  $('bTable').innerHTML='<tr><th class="r">n</th><th class="r">Stops</th><th class="r">Sort</th><th class="r">DP</th><th class="r">Dijkstra</th><th class="r">NN</th><th class="r">2-opt</th><th class="r">DP vs greedy</th></tr>'+B.map(b=>`<tr><td class="r">${fmt(b.n)}</td><td class="r">${b.stops}</td><td class="r">${fmt(b.merge_ms)}</td><td class="r">${fmt(b.dp_ms)}</td><td class="r">${fmt(b.dijkstra_ms)}</td><td class="r">${fmt(b.nn_ms)}</td><td class="r">${fmt(b.twoopt_ms)}</td><td class="r">${fmt(b.dp_score)} / ${fmt(b.greedy_score)}</td></tr>`).join('');
+}
+async function loadSaved(){try{B=await api('/api/benchmark');$('bSub').textContent='Saved results from benchmark.py (10 to 2,000 parcels, n/4 locations, capacity 2n kg). Log scale; hover for values.';$('savedB').hidden=true;bench()}catch(e){$('bSub').textContent='Could not load benchmark results: '+e.message}}
+$('liveB').addEventListener('click',async()=>{const b=$('liveB');b.disabled=true;b.textContent='Running benchmark…';try{B=await api('/api/benchmark',{});$('bSub').textContent='Live run on this computer just now (10 to 500 parcels, best of 3). Log scale; hover for values.';$('savedB').hidden=false;bench()}catch(e){$('bSub').textContent='Live benchmark failed: '+e.message}finally{b.disabled=false;b.textContent='Re-run live benchmark (10 to 500)'}});
+$('savedB').addEventListener('click',loadSaved);
+$('copyT').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('trace').textContent);$('copyMsg').textContent='Copied.'}catch{$('copyMsg').textContent='Copy blocked by the browser: select the text instead.'}});
+const TESTS=[['Sorting vs built-in','Merge, insertion and quick sort match sorted() on 20 random lists'],['Stability','10 parcels with identical keys keep input order'],['Order rule','Deadline first, then higher priority'],['Knapsack vs brute force','25 random cases up to 12 parcels match all 2ⁿ subsets; 1-D DP equal; greedy never better'],['Knapsack edge cases','Empty list and zero capacity give 0'],['Dijkstra vs Floyd-Warshall','10 random 25-node graphs, all pairs, every path has its stated length'],['Unreachable node','Distance is infinity'],['TSP tour','Starts and ends at depot, visits each stop once, NN ≥ optimum, 2-opt ≤ NN']];
+$('testList').innerHTML=TESTS.map(([a,b])=>`<li><span class="ok">✓ ok</span> <b>${a}</b><br><span class="sm mut">${b}</span></li>`).join('');
+const roMap=new ResizeObserver(()=>drawMap());roMap.observe($('mapSvg'));
+const roB=new ResizeObserver(()=>bench());roB.observe($('bSvg'));
+run();loadSaved();
+const h0=location.hash.slice(1);if(tabs.some(b=>b.dataset.t===h0))show(h0);
+}
+</script></body></html>
